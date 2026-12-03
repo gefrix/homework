@@ -14,6 +14,7 @@ from catalog.views import (
     ProductUpdateView,
 )
 from django.contrib import admin
+from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
@@ -34,6 +35,7 @@ def create_uploaded_image(
 class CatalogViewsTests(TestCase):
     @classmethod
     def setUpTestData(cls) -> None:
+        cls.user = get_user_model().objects.create_user(email='catalog-test@example.com')
         category = Category.objects.create(name='Тестовая категория')
         for number in range(6):
             Product.objects.create(
@@ -50,7 +52,11 @@ class CatalogViewsTests(TestCase):
             email='test@example.com',
         )
 
+    def setUp(self) -> None:
+        self.client.force_login(self.user)
+
     def test_home_page_is_available(self) -> None:
+        self.client.logout()
         response = self.client.get(reverse('catalog:home'))
 
         self.assertEqual(response.status_code, 200)
@@ -165,6 +171,24 @@ class CatalogViewsTests(TestCase):
 
         self.assertRedirects(response, reverse('catalog:home'))
         self.assertFalse(Product.objects.filter(pk=product.pk).exists())
+
+    def test_guest_is_redirected_from_protected_product_routes(self) -> None:
+        self.client.logout()
+        product = Product.objects.first()
+        self.assertIsNotNone(product)
+        routes = (
+            ('product_detail', {'pk': product.pk}),
+            ('product_create', {}),
+            ('product_update', {'pk': product.pk}),
+            ('product_delete', {'pk': product.pk}),
+        )
+
+        for route, kwargs in routes:
+            path = reverse(f'catalog:{route}', kwargs=kwargs)
+            for method in (self.client.get, self.client.post):
+                with self.subTest(route=route, method=method.__name__):
+                    self.assertRedirects(method(path), f"{reverse('users:login')}?next={path}")
+        self.assertTrue(Product.objects.filter(pk=product.pk).exists())
 
     def test_contacts_page_is_available(self) -> None:
         response = self.client.get(reverse('catalog:contacts'))

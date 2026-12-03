@@ -16,7 +16,9 @@
 <section class="container pb-4" aria-labelledby="catalog-title">
     <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3 mb-4">
         <h2 class="h3 mb-0" id="catalog-title">Каталог товаров</h2>
+        {% if user.is_authenticated %}
         <a class="btn btn-primary" href="{% url 'catalog:product_create' %}">Добавить товар</a>
+        {% endif %}
     </div>
     <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-4">
         {% for product in products %}
@@ -38,7 +40,9 @@
                     <p class="display-6 fw-semibold">$ {{ product.price }}</p>
                     <p class="text-primary fw-semibold">{{ product.category.name }}</p>
                     <p class="text-body-secondary">{{ product.description|truncatechars:100 }}</p>
-                    <a class="btn btn-lg btn-outline-primary mt-auto" href="{% url 'catalog:product_detail' product.pk %}">Подробнее</a>
+                    <a class="btn btn-lg btn-outline-primary mt-auto" href="{% url 'catalog:product_detail' product.pk %}">
+                        {% if user.is_authenticated %}Подробнее{% else %}Войти для просмотра{% endif %}
+                    </a>
                 </div>
             </article>
         </div>

@@ -13,6 +13,13 @@
 {% include 'catalog/includes/menu.html' %}
 
 <main class="flex-grow-1">
+    {% if messages %}
+    <div class="container pt-3">
+        {% for message in messages %}
+        <p class="alert alert-{{ message.tags|default:'info' }}" role="status">{{ message }}</p>
+        {% endfor %}
+    </div>
+    {% endif %}
     {% block content %}{% endblock %}
 </main>
 

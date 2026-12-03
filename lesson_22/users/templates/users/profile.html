@@ -1,0 +1,20 @@
+{% extends 'catalog/base.html' %}
+
+{% block title %}Профиль — Skystore{% endblock %}
+
+{% block content %}
+<section class="container py-5">
+    <div class="account-shell mx-auto">
+        <h1 class="h2 mb-2">Мой профиль</h1>
+        <p class="text-body-secondary mb-4">{{ user.email }}</p>
+        <form class="card border-0 shadow-sm p-4" method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            {% if user.avatar %}
+                <img class="profile-avatar mb-3 rounded-circle" src="{{ user.avatar.url }}" alt="Текущий аватар">
+            {% endif %}
+            {% include 'users/includes/form_fields.html' %}
+            <button type="submit" class="btn btn-primary w-100">Сохранить профиль</button>
+        </form>
+    </div>
+</section>
+{% endblock %}
