@@ -1,25 +1,15 @@
 from catalog.forms import ProductForm
-from catalog.models import Contact, Product
+from catalog.models import Category, Contact, Product
+from catalog.services import get_product_details, get_products_by_category, visible_products
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse, reverse_lazy
-from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
-
-
-def visible_products(user):
-    products = Product.objects.select_related('category')
-    if user.has_perm('catalog.can_unpublish_product'):
-        return products
-    if user.is_authenticated:
-        return products.filter(Q(is_published=True) | Q(owner=user))
-    return products.filter(is_published=True)
 
 
 class ProductListView(ListView):
@@ -35,6 +25,25 @@ class ProductListView(ListView):
         print('Последние пять товаров:', list(products[:5]))
         return products
 
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(categories=Category.objects.all(), **kwargs)
+
+
+class CategoryProductListView(DetailView):
+    """Показать товары выбранной категории, доступные текущему посетителю."""
+
+    model = Category
+    template_name = 'catalog/category_products.html'
+    context_object_name = 'category'
+
+    def get_context_data(self, **kwargs):
+        category_id = self.object.pk
+        visible_ids = set(
+            visible_products(self.request.user).filter(category_id=category_id).values_list('pk', flat=True)
+        )
+        products = [item for item in get_products_by_category(category_id) if item.pk in visible_ids]
+        return super().get_context_data(products=products, **kwargs)
+
 
 class ProductDetailView(LoginRequiredMixin, DetailView):
     """Показать подробную информацию о выбранном товаре."""
@@ -44,7 +53,12 @@ class ProductDetailView(LoginRequiredMixin, DetailView):
     context_object_name = 'product'
 
     def get_queryset(self):
-        return visible_products(self.request.user)
+        return visible_products(self.request.user).only(
+            'owner_id', 'is_published', 'created_at', 'updated_at', 'category__name'
+        )
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(details=get_product_details(self.object), **kwargs)
 
 
 class ProductCreateView(LoginRequiredMixin, CreateView):
@@ -110,12 +124,12 @@ class ProductUnpublishView(LoginRequiredMixin, PermissionRequiredMixin, DetailVi
     permission_required = 'catalog.can_unpublish_product'
     template_name = 'catalog/product_moderation.html'
 
+    @transaction.atomic
     def post(self, request, *args, **kwargs):
-        product = self.get_object()
-        Product.objects.filter(pk=product.pk, is_published=True).update(
-            is_published=False,
-            updated_at=timezone.now(),
-        )
+        product = self.get_object(Product.objects.select_for_update())
+        if product.is_published:
+            product.is_published = False
+            product.save(update_fields=('is_published', 'updated_at'))
         return redirect('catalog:product_detail', pk=product.pk)
 
 
