@@ -1,5 +1,5 @@
 from decimal import Decimal
-from io import BytesIO
+from io import BytesIO, StringIO
 from tempfile import TemporaryDirectory
 
 from catalog.admin import CategoryAdmin, ProductAdmin
@@ -11,10 +11,12 @@ from catalog.views import (
     ProductDeleteView,
     ProductDetailView,
     ProductListView,
+    ProductUnpublishView,
     ProductUpdateView,
 )
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import SimpleTestCase, TestCase
@@ -43,6 +45,8 @@ class CatalogViewsTests(TestCase):
                 description='Описание товара',
                 category=category,
                 price=Decimal('100.00') + number,
+                owner=cls.user,
+                is_published=True,
             )
         Contact.objects.create(
             country='Россия',
@@ -124,6 +128,7 @@ class CatalogViewsTests(TestCase):
     def test_valid_product_is_saved_and_redirected_to_detail(self) -> None:
         category = Category.objects.first()
         assert category is not None
+        someone_else = get_user_model().objects.create_user(email='other@example.com')
         image = create_uploaded_image()
 
         with TemporaryDirectory() as media_root, self.settings(MEDIA_ROOT=media_root):
@@ -135,10 +140,14 @@ class CatalogViewsTests(TestCase):
                     'category': category.pk,
                     'price': '249.90',
                     'image': image,
+                    'owner': someone_else.pk,
+                    'is_published': 'on',
                 },
             )
 
         product = Product.objects.get(name='Новый товар')
+        self.assertEqual(product.owner, self.user)
+        self.assertFalse(product.is_published)
         self.assertRedirects(response, reverse('catalog:product_detail', kwargs={'pk': product.pk}))
 
     def test_product_can_be_updated(self) -> None:
@@ -161,6 +170,7 @@ class CatalogViewsTests(TestCase):
 
         product.refresh_from_db()
         self.assertEqual(product.name, 'Обновлённый товар')
+        self.assertTrue(product.is_published)
         self.assertRedirects(response, reverse('catalog:product_detail', kwargs={'pk': product.pk}))
 
     def test_product_can_be_deleted(self) -> None:
@@ -181,6 +191,7 @@ class CatalogViewsTests(TestCase):
             ('product_create', {}),
             ('product_update', {'pk': product.pk}),
             ('product_delete', {'pk': product.pk}),
+            ('product_unpublish', {'pk': product.pk}),
         )
 
         for route, kwargs in routes:
@@ -223,6 +234,7 @@ class CatalogModelsTests(TestCase):
 
         self.assertEqual(str(category), 'Интеграции')
         self.assertEqual(str(product), 'API Starter')
+        self.assertFalse(product.is_published)
         self.assertEqual(Product._meta.verbose_name_plural, 'товары')
 
     def test_load_catalog_data_command_replaces_catalog(self) -> None:
@@ -235,6 +247,81 @@ class CatalogModelsTests(TestCase):
         self.assertEqual(Category.objects.count(), 3)
         self.assertEqual(Product.objects.count(), 5)
         self.assertTrue(Product.objects.filter(category__name='Веб-разработка').exists())
+
+
+class ProductAccessTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command('setup_roles', stdout=StringIO())
+        users = get_user_model().objects
+        cls.owner = users.create_user(email='owner@example.com')
+        cls.reader = users.create_user(email='reader@example.com')
+        cls.moderator = users.create_user(email='moderator@example.com')
+        cls.moderator_group = Group.objects.get(name='Модератор продуктов')
+        cls.moderator.groups.add(cls.moderator_group)
+        category = Category.objects.create(name='Модерация')
+        cls.product = Product.objects.create(
+            name='Доступный товар', category=category, price=100, owner=cls.owner, is_published=True
+        )
+        cls.draft = Product.objects.create(name='Скрытый товар', category=category, price=120, owner=cls.owner)
+
+    def test_reader_cannot_change_delete_or_unpublish_another_users_product(self):
+        self.client.force_login(self.reader)
+        detail = self.client.get(reverse('catalog:product_detail', args=[self.product.pk]))
+        for action in ('update', 'delete', 'unpublish'):
+            with self.subTest(action=action):
+                url = reverse(f'catalog:product_{action}', args=[self.product.pk])
+                self.assertNotContains(detail, url)
+                self.assertEqual(self.client.get(url).status_code, 403)
+                self.assertEqual(self.client.post(url).status_code, 403)
+        self.product.refresh_from_db()
+        self.assertTrue(self.product.is_published)
+
+    def test_owner_can_see_draft_and_manage_their_product(self):
+        detail = reverse('catalog:product_detail', args=[self.draft.pk])
+        self.assertNotContains(self.client.get(reverse('catalog:home')), self.draft.name)
+        self.client.force_login(self.reader)
+        self.assertEqual(self.client.get(detail).status_code, 404)
+        self.assertNotContains(self.client.get(reverse('catalog:home')), self.draft.name)
+
+        self.client.force_login(self.owner)
+        response = self.client.get(detail)
+        self.assertContains(response, reverse('catalog:product_update', args=[self.draft.pk]))
+        self.assertContains(response, reverse('catalog:product_delete', args=[self.draft.pk]))
+        self.assertNotContains(response, reverse('catalog:product_unpublish', args=[self.draft.pk]))
+        self.assertEqual(
+            self.client.post(reverse('catalog:product_unpublish', args=[self.product.pk])).status_code, 403
+        )
+
+    def test_moderator_can_unpublish_and_delete_but_cannot_edit_product_content(self):
+        call_command('setup_roles', stdout=StringIO())
+        self.assertEqual(
+            set(self.moderator_group.permissions.values_list('codename', flat=True)),
+            {'can_unpublish_product', 'delete_product'},
+        )
+        self.client.force_login(self.moderator)
+        detail = reverse('catalog:product_detail', args=[self.product.pk])
+        update = reverse('catalog:product_update', args=[self.product.pk])
+        unpublish = reverse('catalog:product_unpublish', args=[self.product.pk])
+        delete = reverse('catalog:product_delete', args=[self.product.pk])
+        response = self.client.get(detail)
+        self.assertContains(response, unpublish)
+        self.assertContains(response, delete)
+        self.assertNotContains(response, update)
+        self.assertEqual(self.client.post(update).status_code, 403)
+
+        self.assertContains(self.client.get(unpublish), 'Снять с публикации')
+        self.product.refresh_from_db()
+        self.assertTrue(self.product.is_published)
+        self.assertRedirects(self.client.post(unpublish), detail)
+        self.product.refresh_from_db()
+        self.assertFalse(self.product.is_published)
+        self.client.force_login(self.reader)
+        self.assertEqual(self.client.get(detail).status_code, 404)
+        self.assertNotContains(self.client.get(reverse('catalog:home')), self.product.name)
+        self.client.force_login(self.moderator)
+        self.assertRedirects(self.client.post(delete), reverse('catalog:home'))
+        self.assertFalse(Product.objects.filter(pk=self.product.pk).exists())
 
 
 class ProductFormTests(TestCase):
@@ -343,6 +430,7 @@ class CatalogCBVTests(SimpleTestCase):
             ('catalog:product_detail', {'pk': 1}, ProductDetailView),
             ('catalog:product_update', {'pk': 1}, ProductUpdateView),
             ('catalog:product_delete', {'pk': 1}, ProductDeleteView),
+            ('catalog:product_unpublish', {'pk': 1}, ProductUnpublishView),
             ('catalog:contacts', {}, ContactView),
         )
 

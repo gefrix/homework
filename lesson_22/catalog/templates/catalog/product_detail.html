@@ -19,6 +19,9 @@
                 <div class="card-body p-4 p-md-5">
                     <p class="text-primary fw-semibold mb-2">{{ product.category.name }}</p>
                     <h1 class="display-5 fw-semibold mb-3">{{ product.name }}</h1>
+                    {% if not product.is_published %}
+                    <p class="badge text-bg-secondary">Не опубликован</p>
+                    {% endif %}
                     <p class="display-6 fw-semibold text-primary mb-4">$ {{ product.price }}</p>
                     <h2 class="h5">Описание</h2>
                     <p class="text-body-secondary product-description">{{ product.description|linebreaksbr }}</p>
@@ -28,10 +31,19 @@
                         <dt class="col-sm-5">Обновлён</dt>
                         <dd class="col-sm-7 mb-0">{{ product.updated_at|date:'d.m.Y H:i' }}</dd>
                     </dl>
-                    <div class="d-flex flex-column flex-sm-row gap-2 border-top pt-4 mt-4">
+                    {% if user.pk == product.owner_id or perms.catalog.can_unpublish_product or perms.catalog.delete_product %}
+                    <div class="d-flex flex-column flex-sm-row flex-wrap gap-2 border-top pt-4 mt-4">
+                        {% if user.pk == product.owner_id %}
                         <a class="btn btn-primary" href="{% url 'catalog:product_update' product.pk %}">Редактировать</a>
+                        {% endif %}
+                        {% if perms.catalog.can_unpublish_product %}
+                        <a class="btn btn-outline-primary" href="{% url 'catalog:product_unpublish' product.pk %}">Редактировать публикацию</a>
+                        {% endif %}
+                        {% if user.pk == product.owner_id or perms.catalog.delete_product %}
                         <a class="btn btn-outline-danger" href="{% url 'catalog:product_delete' product.pk %}">Удалить</a>
+                        {% endif %}
                     </div>
+                    {% endif %}
                 </div>
             </div>
         </div>

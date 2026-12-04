@@ -13,8 +13,19 @@
 
 <section class="container pb-4" aria-labelledby="blog-title">
     <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3 mb-4">
-        <h2 class="h3 mb-0" id="blog-title">Опубликованные статьи</h2>
-        <a class="btn btn-primary" href="{% url 'blog:blog_create' %}">Добавить статью</a>
+        <h2 class="h3 mb-0" id="blog-title">{% if show_drafts %}Черновики{% else %}Опубликованные статьи{% endif %}</h2>
+        {% if perms.blog.change_blogpost or perms.blog.add_blogpost %}
+        <div class="d-flex flex-wrap gap-2">
+            {% if show_drafts %}
+            <a class="btn btn-outline-primary" href="{% url 'blog:blog_list' %}">Опубликованные</a>
+            {% elif perms.blog.change_blogpost %}
+            <a class="btn btn-outline-primary" href="{% url 'blog:blog_list' %}?drafts=1">Черновики</a>
+            {% endif %}
+            {% if perms.blog.add_blogpost %}
+            <a class="btn btn-primary" href="{% url 'blog:blog_create' %}">Добавить статью</a>
+            {% endif %}
+        </div>
+        {% endif %}
     </div>
 
     <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
@@ -40,7 +51,7 @@
             </article>
         </div>
         {% empty %}
-        <div class="col-12"><p class="alert alert-info text-center">Опубликованных статей пока нет.</p></div>
+        <div class="col-12"><p class="alert alert-info text-center">{% if show_drafts %}Черновиков пока нет.{% else %}Опубликованных статей пока нет.{% endif %}</p></div>
         {% endfor %}
     </div>
 

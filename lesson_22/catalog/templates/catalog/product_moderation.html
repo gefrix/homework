@@ -1,0 +1,25 @@
+{% extends 'catalog/base.html' %}
+
+{% block title %}Редактирование публикации — Skystore{% endblock %}
+
+{% block content %}
+<section class="container py-5">
+    <div class="card border-0 shadow-sm delete-card mx-auto">
+        <div class="card-body p-4 p-md-5">
+            <h1 class="h2 mb-3">Редактировать публикацию</h1>
+            <p class="fw-semibold">{{ product.name }}</p>
+            {% if product.is_published %}
+            <p class="text-body-secondary">После снятия с публикации товар исчезнет из общедоступного каталога.</p>
+            <form method="post" class="d-flex flex-wrap gap-2">
+                {% csrf_token %}
+                <button class="btn btn-primary" type="submit">Снять с публикации</button>
+                <a class="btn btn-outline-secondary" href="{% url 'catalog:product_detail' product.pk %}">Отмена</a>
+            </form>
+            {% else %}
+            <p class="text-body-secondary">Товар уже снят с публикации или ещё не опубликован.</p>
+            <a class="btn btn-outline-secondary" href="{% url 'catalog:product_detail' product.pk %}">Вернуться к товару</a>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endblock %}
