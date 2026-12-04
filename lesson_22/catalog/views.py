@@ -1,5 +1,6 @@
 from catalog.forms import ProductForm
 from catalog.models import Contact, Product
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.urls import reverse, reverse_lazy
@@ -21,7 +22,7 @@ class ProductListView(ListView):
         return products
 
 
-class ProductDetailView(DetailView):
+class ProductDetailView(LoginRequiredMixin, DetailView):
     """Показать подробную информацию о выбранном товаре."""
 
     model = Product
@@ -30,7 +31,7 @@ class ProductDetailView(DetailView):
     queryset = Product.objects.select_related('category')
 
 
-class ProductCreateView(CreateView):
+class ProductCreateView(LoginRequiredMixin, CreateView):
     """Создать товар из данных валидной формы."""
 
     model = Product
@@ -41,7 +42,7 @@ class ProductCreateView(CreateView):
         return reverse('catalog:product_detail', kwargs={'pk': self.object.pk})
 
 
-class ProductUpdateView(UpdateView):
+class ProductUpdateView(LoginRequiredMixin, UpdateView):
     """Отредактировать товар из данных валидной формы."""
 
     model = Product
@@ -52,7 +53,7 @@ class ProductUpdateView(UpdateView):
         return reverse('catalog:product_detail', kwargs={'pk': self.object.pk})
 
 
-class ProductDeleteView(DeleteView):
+class ProductDeleteView(LoginRequiredMixin, DeleteView):
     """Удалить товар после подтверждения."""
 
     model = Product

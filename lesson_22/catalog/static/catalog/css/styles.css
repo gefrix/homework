@@ -68,6 +68,28 @@ body {
     max-width: 760px;
 }
 
+.account-shell {
+    max-width: 32rem;
+}
+
+.account-shell label {
+    display: inline-block;
+    margin-bottom: 0.4rem;
+    font-weight: 600;
+}
+
+.account-shell .errorlist {
+    margin: 0.4rem 0 0;
+    padding-left: 1.25rem;
+    color: var(--bs-danger-text-emphasis);
+}
+
+.profile-avatar {
+    width: 5rem;
+    height: 5rem;
+    object-fit: cover;
+}
+
 .blog-image-placeholder {
     display: grid;
     aspect-ratio: 16 / 9;

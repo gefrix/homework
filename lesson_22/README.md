@@ -1,6 +1,12 @@
-# Домашняя работа 26 — формы
+# Домашняя работа 27 — аутентификация
 
-`Skystore` продолжает проект предыдущих домашних работ. Для товаров реализован полный CRUD через `ModelForm`, пользовательская валидация и безопасная загрузка изображений.
+`Skystore` продолжает проект предыдущих домашних работ. Гости могут открыть список товаров. Просмотр отдельного товара, добавление, редактирование и удаление доступны после входа.
+
+## Учетная запись
+
+- Регистрация и вход по email доступны на `/accounts/register/` и `/accounts/login/`.
+- После регистрации Django отправляет приветственное письмо. В локальной конфигурации письмо выводится в консоль сервера.
+- На `/accounts/profile/` можно изменить аватар, телефон и страну. Кнопка «Выйти» в меню завершает сеанс.
 
 ## Реализовано
 
@@ -38,7 +44,7 @@
 
 ```sql
 CREATE USER skystore WITH PASSWORD 'your_password';
-CREATE DATABASE skystore OWNER skystore;
+CREATE DATABASE skystore_auth OWNER skystore;
 ```
 
 Скопируйте шаблон настроек и укажите свой пароль:
@@ -48,6 +54,8 @@ Copy-Item lesson_22/.env.example lesson_22/.env
 ```
 
 Файл `.env` не добавляется в Git. В репозитории хранится только безопасный шаблон `.env.example`.
+
+Если база уже использовалась для уроков 22–26, укажите в `DB_NAME` новую базу `skystore_auth`. Django применит миграции с моделью `users.User` с нуля. Чтобы перенести каталог, контакты и блог, выполните `poetry run python lesson_22/manage.py dumpdata catalog blog --output <путь-к-файлу>` в версии урока 26 с подключением к старой базе. В новой версии после `migrate` загрузите этот файл через `loaddata` вместо загрузки демонстрационных данных. Загруженные изображения найдутся в прежней папке `lesson_22/media`, если вы запускаете урок из того же каталога. Администратора для новой базы создайте командой `createsuperuser` с email.
 
 ## Запуск
 
@@ -65,6 +73,8 @@ poetry run python lesson_22/manage.py runserver
 Откройте `http://127.0.0.1:8000/`. Блог доступен по адресу `/blogs/`. Товар можно просмотреть по адресу `/products/<pk>/`, создать через `/products/create/`, изменить через `/products/<pk>/edit/` и удалить через `/products/<pk>/delete/`. Контакты доступны по адресу `/contacts/`, административная панель — `/admin/`.
 
 Email отправителя и получателя уведомления о 100 просмотрах настраиваются переменными `DEFAULT_FROM_EMAIL` и `BLOG_NOTIFICATION_EMAIL` в `.env`.
+
+Для доставки писем по SMTP задайте `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend` и заполните `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` и `DEFAULT_FROM_EMAIL` в `.env`.
 
 ## Фикстура и shell
 
@@ -93,5 +103,5 @@ poetry run python lesson_22/manage.py shell
 ```powershell
 poetry run python lesson_22/manage.py check
 poetry run python lesson_22/manage.py makemigrations --check
-poetry run python lesson_22/manage.py test catalog blog
+poetry run python lesson_22/manage.py test catalog blog users
 ```

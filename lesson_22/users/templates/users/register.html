@@ -1,0 +1,17 @@
+{% extends 'catalog/base.html' %}
+
+{% block title %}Регистрация — Skystore{% endblock %}
+
+{% block content %}
+<section class="container py-5">
+    <div class="account-shell mx-auto">
+        <h1 class="h2 mb-4">Создать аккаунт</h1>
+        <form class="card border-0 shadow-sm p-4" method="post">
+            {% csrf_token %}
+            {% include 'users/includes/form_fields.html' %}
+            <button type="submit" class="btn btn-primary w-100">Зарегистрироваться</button>
+        </form>
+        <p class="mt-4">Уже есть аккаунт? <a href="{% url 'users:login' %}">Войти</a></p>
+    </div>
+</section>
+{% endblock %}
