@@ -1,0 +1,16 @@
+{% extends 'catalog/base.html' %}
+
+{% block title %}{{ category.name }} — Skystore{% endblock %}
+
+{% block content %}
+<section class="container py-5" aria-labelledby="category-title">
+    <a class="back-link d-inline-block mb-4" href="{% url 'catalog:home' %}">Вернуться в каталог</a>
+    <header class="mb-4">
+        <h1 class="display-5 fw-semibold" id="category-title">{{ category.name }}</h1>
+        {% if category.description %}
+        <p class="lead text-body-secondary mb-0">{{ category.description }}</p>
+        {% endif %}
+    </header>
+    {% include 'catalog/includes/product_grid.html' with hide_category=True %}
+</section>
+{% endblock %}

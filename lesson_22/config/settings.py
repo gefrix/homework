@@ -91,14 +91,30 @@ DATABASES = {
 }
 
 
-# Password validation
-# https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
-
 AUTH_USER_MODEL = 'users.User'
 LOGIN_URL = 'users:login'
 LOGIN_REDIRECT_URL = 'catalog:home'
 LOGOUT_REDIRECT_URL = 'catalog:home'
 
+# Catalog cache
+REDIS_URL = os.getenv('REDIS_URL', '').strip()
+CATALOG_CACHE_TTL = int(os.getenv('CATALOG_CACHE_TTL', '300'))
+CACHES = {
+    'default': (
+        {
+            'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+            'LOCATION': REDIS_URL,
+            'TIMEOUT': CATALOG_CACHE_TTL,
+            'KEY_PREFIX': 'skystore',
+            'OPTIONS': {'socket_connect_timeout': 1, 'socket_timeout': 1},
+        }
+        if REDIS_URL
+        else {'BACKEND': 'django.core.cache.backends.dummy.DummyCache'}
+    )
+}
+
+# Password validation
+# https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
